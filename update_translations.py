@@ -190,7 +190,9 @@ def main() -> int:
                     help="单请求超时秒（默认 20）")
     args = ap.parse_args()
 
-    project = Path(__file__).resolve().parent.parent
+    # project = 脚本所在的项目根（cs2-tools-trans-cn/）。
+    # 注意：脚本本就位于项目根，不能用 parent.parent（那会指到 release/）。
+    project = Path(__file__).resolve().parent
     src_dir = project / "out"  # 仓库里已有的打包表（作为"期望的文件清单来源"）
     targets: list[Path] = []
     if args.all:
