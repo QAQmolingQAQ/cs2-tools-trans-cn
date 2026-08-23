@@ -13,6 +13,11 @@ collected_*.jsonl
 *.mdmp
 runtime_*.json
 
+# 更新脚本的临时产物（备份旧表 + 更新报告）
+update_backups/
+update_report.json
+
+
 # 本地备份（修复源在 fix_files/，local_backup/ 只是本地临时备份，不进仓库）
 local_backup/
 
