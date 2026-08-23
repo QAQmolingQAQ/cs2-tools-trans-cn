@@ -1,0 +1,19 @@
+{
+  "Camera preset position names for patch slots on this character.": "该角色补丁插槽的相机预设位置名称。",
+  "Explicit order for composite material evaluation.": "明确指定的复合材料评估订单。",
+  "Override inspect model for keychains": "覆盖钥匙链检测模型",
+  "Preferred Holster Attachment": "首选枪套安装方式",
+  "Fallback Holster Attachment": "备用枪套安装方式",
+  "Seed Generation Value": "种子生成值",
+  "Material Param Name": "材质参数名称",
+  "Material Groups": "材质组",
+  "Material Params": "材质参数",
+  "Magazine Model": "弹匣模型",
+  "Pose Parameter": "姿态参数",
+  "Inspect Model": "检查模型",
+  "Material 0": "材质0",
+  "Material 1": "材质1",
+  "Material 2": "材质2",
+  "Material 3": "材料3",
+  "Material 4": "材料4"
+}

@@ -1,0 +1,7 @@
+# cs2-tools-cn 运行时依赖
+#
+# 大多数脚本只用标准库。以下为可选/建议依赖。
+# - psutil：dll_injector / collect_text 用于进程与模块枚举
+# - requests：可选，若想用非标准库访问 llama-server（默认用 urllib）
+
+psutil>=5.9

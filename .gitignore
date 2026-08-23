@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 运行时生成（保留 out/ 与 cache/ 作为发布资产，忽略其它临时产物）
+hook/out/
+hook/build/
+hook/third_party/
+collected_*.jsonl
+*.mdmp
+runtime_*.json
+
+# 翻译源表（用脚本再生；out/ 为已打包的 runtime 表，进仓库）
+translations/*.json
+!translations/.gitkeep
+
+# 构建产物
+*.dll
+*.lib
+*.obj
+
+# 编辑器
+.vscode/
+.idea/
+
+# 系统
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# 备份
+_*bak*/
+*.bak
