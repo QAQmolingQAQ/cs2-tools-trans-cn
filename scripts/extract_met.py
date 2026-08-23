@@ -93,6 +93,53 @@ except Exception as e:  # 局部依赖缺失时内联精简兜底，避免脚本
         return "misc", "其它未分类"
 
 
+# ---------------------------------------------------------------------------
+# met.dll 专用噪声过滤 —— 在通用 is_translatable_ui 基础上，排除 met.dll 里
+# 特有的大量符号/库/路径/魔数（它们不是 UI 文本，误翻译会破坏引擎语义）：
+#   - Windows API 导入名：api-ms-win-* / ext-ms-win-*
+#   - C++ 全局变量：g_xxx / v_(变量)
+#   - Qt 虚函数/信号签名：1OnXxx(...) / 0Xxx(...) / 含括号的函数调用
+#   - 资源/路径：tools/images/...png、materials\\...、带扩展名路径
+#   - zstd/第三方库导出符号：V_ZSTD_* 等
+#   - 像素格式/枚举编码：R11G11B10_FLOAT、RGBA8888_UINT 等
+#   - 可打印魔数/加密块：J5J5、uPfE9Z、k;J;J 等
+#   - 寄存器操作指令：Div R%d <- R%d / R%d 等脚本语言指令
+# ---------------------------------------------------------------------------
+_MET_NOISE = [
+    re.compile(r"^api-ms-win-|^ext-ms-win-", re.I),
+    re.compile(r"^g_+[A-Za-z_]"),
+    re.compile(r"^[0-9][A-Za-z_]\w*(?:\(|\s*)"),       # Qt 信号/虚函数(vftable 1/2 前缀)
+    re.compile(r"^[A-Za-z_]\w*\s*\("),                  # 函数签名/调用
+    re.compile(r"^2SIG_|^1SIG_|^0SIG_"),
+    re.compile(r"^\{"),                                 # 以 { 开头的配置/代码块
+    re.compile(r"^tools/images/"),
+    re.compile(r"\.(?:png|jpg|jpeg|gif|svg|ico|cur|vmat|vtex|vmdl|ttf|wav|mp3|dll)$", re.I),
+    re.compile(r"^V_ZSTD_|^Z[0-9TKN]|^_Z"),
+    re.compile(r"^(?:R\d+G\d+|RGBA|RGB|ARGB|BGR)\d*_?(?:FLOAT|UINT|INT|SINT|UNORM|UBNORM|SNORM|SFLOAT)\d*$"),
+    re.compile(r"^(?:Div|Eq|Mul|Add|Sub|Neg|Mov|Floor|Ceil|Round|Abs|Sqrt|Pow|Min|Max|Step|Lerp|SetVar[A-Za-z]*|GetVar[A-Za-z]*)\s+R?%?\d*[A-Z]?"),
+    re.compile(r"^[A-Za-z0-9_]{6,}%[A-Za-z0-9_]{6,}%@[A-Za-z0-9_]{2,}$"),
+    re.compile(r"^[A-Za-z_]\w*_t$"),                     # C++ 枚举/类型名（xxx_t）
+    re.compile(r"^m_[A-Za-z_]"),                        # 成员变量
+    re.compile(r"_t$"),
+    re.compile(r"[Jj][0-9][Jj]|^[A-Za-z0-9_$]{5,}[JjК][A-Za-z0-9_$]*[Jj]"),
+]
+_MET_STRUCT_DAZE = ["DigiCert", "www.digicert.com", "CN=", "O=DigiCert", "className", "item_factory", "standard_yielding"]
+
+
+def _is_met_ui(s: str) -> bool:
+    """最终过滤：通用可译 UI ∧ 非 met 专用噪声。"""
+    if not is_translatable_ui(s):
+        return False
+    t = s.strip()
+    if not t:
+        return False
+    if any(p.search(t) for p in _MET_NOISE):
+        return False
+    if any(x in t for x in _MET_STRUCT_DAZE):
+        return False
+    return True
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="材质编辑器(met.dll)文本提取")
     ap.add_argument("--tools", type=Path, default=(config.TOOLS_DIR if config else Path(
@@ -162,10 +209,11 @@ def main() -> int:
 
     # 1) 现有全保留（含错误/格式串，用户已翻译的）
     table: dict[str, str] = dict(existing)
-    # 2) 合并 met.dll 新发现的可译串（不覆盖已有译文；新串留空）
+    # 2) 合并 met.dll 新发现的可译串（不覆盖已有译文；新串留空）——
+    #    用 _is_met_ui 排除函数签名/API/符号/路径/魔数等噪声
     for e in entries:
         s = e["text"]
-        if is_translatable_ui(s) and s not in table:
+        if _is_met_ui(s) and s not in table:
             table[s] = ""
     ordered = OrderedDict(sorted(table.items(), key=lambda kv: (-len(kv[0]), kv[0])))
     (tdir / "met.json").write_text(

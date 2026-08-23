@@ -21,6 +21,12 @@ update_report.json
 met_all_strings.json
 met_coverage_report.txt
 scripts/translations/
+strings_all_dll.json
+strings_all_*.json
+
+# llm 翻译的缓存与备份（可再生成）
+scripts/cache/
+scripts/translations_bak/
 
 
 
