@@ -112,13 +112,28 @@ def _compute_token() -> str:
     return hashlib.sha256(date_str[2:].encode("utf-8")).hexdigest()
 
 
-def _http_get(url: str, timeout: int = None) -> bytes | None:
+def _http_get(url: str, timeout: int = None) -> tuple[bytes | None, str]:
+    """GET，返回 (content, status)。status: ok/http_403/http_err/conn_err/timeout/fail"""
     req = urllib.request.Request(url, headers={"User-Agent": "cs2-tools-cn/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=timeout or TIMEOUT) as r:
-            return r.read()
-    except (urllib.error.URLError, OSError, Exception):
-        return None
+            return r.read(), "ok"
+    except urllib.error.HTTPError as e:
+        return None, ("http_403" if e.code == 403 else "http_err")
+    except urllib.error.URLError:
+        return None, "conn_err"
+    except TimeoutError:
+        return None, "timeout"
+    except OSError:
+        return None, "conn_err"
+    except Exception:
+        return None, "fail"
+
+
+def _github_reachable(probe_timeout: int = 5) -> bool:
+    probe = f"{GITHUB_RAW_BASE}/README.md"
+    _, status = _http_get(probe, probe_timeout)
+    return status in ("ok", "timeout")
 
 
 def _looks_text(data: bytes) -> bool:
@@ -130,24 +145,45 @@ def _looks_text(data: bytes) -> bool:
 
 
 def fetch_remote(rel: str, token: str, github_first=True) -> bytes | None:
-    """从 GitHub/代理拉取 fix_files/{rel} 或文件本身。"""
-    # 修复文件放在仓库 fix_files/ 下
+    """从 GitHub/代理拉取 fix_files/{rel} 或文件本身。
+
+    若 GitHub 返回 403/连接拒绝（被墙），立即走代理，不等超时。
+    """
     remote_rel = f"fix_files/{rel}"
-    if github_first:
-        data = _http_get(f"{GITHUB_RAW_BASE}/{remote_rel}")
-        if data is not None and _looks_text(data):
-            return data
     proxy_base = PROXY_BASE_TEMPLATE.format(repo=REPO, branch=BRANCH)
-    data = _http_get(f"{proxy_base}/{remote_rel}?token={token}")
-    if data is not None and _looks_text(data):
-        return data
-    # 兜底：直接拉仓库里同名文件（若不在 fix_files）
+
     if github_first:
-        data = _http_get(f"{GITHUB_RAW_BASE}/{rel}")
-        if data is not None and _looks_text(data):
+        # 快速探测 GitHub 可达性
+        if not _github_reachable(5):
+            # GitHub 不可达(403/拒绝) → 直接代理
+            data, st = _http_get(f"{proxy_base}/{remote_rel}?token={token}")
+            if st == "ok" and data is not None and _looks_text(data):
+                return data
+            # 兜底同名
+            data, st = _http_get(f"{proxy_base}/{rel}?token={token}")
+            if st == "ok" and data is not None and _looks_text(data):
+                return data
+            return None
+        # GitHub 可达
+        data, st = _http_get(f"{GITHUB_RAW_BASE}/{remote_rel}")
+        if st == "ok" and data is not None and _looks_text(data):
             return data
-    data = _http_get(f"{proxy_base}/{rel}?token={token}")
-    if data is not None and _looks_text(data):
+        if st in ("http_403", "conn_err", "http_err"):
+            # GitHub 明确失败 → 代理
+            data, st = _http_get(f"{proxy_base}/{remote_rel}?token={token}")
+            if st == "ok" and data is not None and _looks_text(data):
+                return data
+            data, st = _http_get(f"{proxy_base}/{rel}?token={token}")
+            if st == "ok" and data is not None and _looks_text(data):
+                return data
+            return None
+
+    # 直接代理
+    data, st = _http_get(f"{proxy_base}/{remote_rel}?token={token}")
+    if st == "ok" and data is not None and _looks_text(data):
+        return data
+    data, st = _http_get(f"{proxy_base}/{rel}?token={token}")
+    if st == "ok" and data is not None and _looks_text(data):
         return data
     return None
 

@@ -69,15 +69,50 @@ def compute_token() -> str:
     return hashlib.sha256(shifted.encode("utf-8")).hexdigest()
 
 
-def http_get(url: str, timeout: int = None) -> bytes | None:
-    """GET，返回 bytes；超时/网络错误返回 None。带 UA 头。"""
+def http_get(url: str, timeout: int = None) -> tuple[bytes | None, str]:
+    """GET，返回 (content, status)。
+
+    status:
+      "ok"        成功
+      "http_403"  返回 403（被墙/拒绝）
+      "http_err"  其它 HTTP 错误（404 等）
+      "conn_err"  连接被拒/网络不可达（立即失败，不等超时）
+      "timeout"   超时（可能仅慢，可重试）
+      "fail"      其它
+    """
     to = timeout or TIMEOUT
     req = urllib.request.Request(url, headers={"User-Agent": "cs2-tools-cn/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=to) as resp:
-            return resp.read()
-    except (urllib.error.URLError, OSError, Exception):
-        return None
+            return resp.read(), "ok"
+    except urllib.error.HTTPError as e:
+        code = e.code
+        if code == 403:
+            return None, "http_403"
+        return None, "http_err"
+    except urllib.error.URLError as e:
+        # 连接拒绝 / DNS / 无法访问 → 立即失败，不等超时
+        reason = getattr(e, "reason", None)
+        if isinstance(reason, ConnectionRefusedError) or reason is not None:
+            return None, "conn_err"
+        return None, "conn_err"
+    except TimeoutError:
+        return None, "timeout"
+    except OSError:
+        return None, "conn_err"
+    except Exception:
+        return None, "fail"
+
+
+def github_reachable(probe_timeout: int = 5) -> bool:
+    """快速探测 GitHub 是否可直连。403/拒绝连接/网络不可达 → 返回 False。
+    仅用于决定是否值得先走 GitHub；真正慢/超时时让上层决定。"""
+    probe = f"{GITHUB_RAW_BASE}/README.md"
+    _, status = http_get(probe, probe_timeout)
+    # ok 或 timeout(可能慢但可达) → True；403/conn_err → False
+    if status in ("ok", "timeout"):
+        return True
+    return False
 
 
 def looks_like_json(data: bytes) -> bool:
@@ -87,27 +122,47 @@ def looks_like_json(data: bytes) -> bool:
 
 
 def fetch_file(name: str, token: str, github_first: bool = True,
-               timeout: int = None) -> tuple[bytes | None, str]:
+               timeout: int = None, fast_fail: bool = True) -> tuple[bytes | None, str]:
     """获取单个翻译文件。
 
     github_first=True：先 GitHub raw，失败走代理（默认）。
-    github_first=False：只走代理（适合 GitHub 被墙的环境）。
+    github_first=False：只走代理。
+    fast_fail=True：若 GitHub 返回 403/连接拒绝（被墙），立即切代理，不等超时。
     返回 (content, 来源标识)。
     """
     to = timeout or TIMEOUT
 
     if github_first:
-        # 1) GitHub raw 直连（短超时，失败快速切代理）
-        url_gh = f"{GITHUB_RAW_BASE}/out/{name}"
-        data = http_get(url_gh, to)
-        if data and looks_like_json(data):
-            return data, "github"
+        # 0) 快速探测 GitHub 可达性（短超时，避免 403/被墙 时等满 30s）
+        if fast_fail and not github_reachable(min(to, 5)):
+            print(f"  [net] GitHub 检测不可达（403/连接拒绝），直接走代理")
+            # 走代理
+            proxy_base = PROXY_BASE_TEMPLATE.format(repo=REPO, branch=BRANCH)
+            url_proxy = f"{proxy_base}/out/{name}?token={token}"
+            data, st = http_get(url_proxy, to)
+            if st == "ok" and looks_like_json(data):
+                return data, "proxy"
+            return None, "none"
 
-    # 2) 代理（blob 路径 + token；worker 已改为返回 raw JSON）
+        # 1) GitHub raw 直连
+        data, st = http_get(f"{GITHUB_RAW_BASE}/out/{name}", to)
+        if st == "ok" and data and looks_like_json(data):
+            return data, "github"
+        # GitHub 明确失败(403/连接拒绝) → 直接代理，不等
+        if st in ("http_403", "conn_err", "http_err"):
+            # 走代理
+            proxy_base = PROXY_BASE_TEMPLATE.format(repo=REPO, branch=BRANCH)
+            url_proxy = f"{proxy_base}/out/{name}?token={token}"
+            data, st2 = http_get(url_proxy, to)
+            if st2 == "ok" and looks_like_json(data):
+                return data, "proxy"
+            return None, "none"
+
+    # 2) 代理
     proxy_base = PROXY_BASE_TEMPLATE.format(repo=REPO, branch=BRANCH)
     url_proxy = f"{proxy_base}/out/{name}?token={token}"
-    data = http_get(url_proxy, to)
-    if data and looks_like_json(data):
+    data, st = http_get(url_proxy, to)
+    if st == "ok" and looks_like_json(data):
         return data, "proxy"
 
     return None, "none"
