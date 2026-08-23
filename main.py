@@ -107,6 +107,27 @@ def auto_update() -> int:
 
 
 # ---------------------------------------------------------------------------
+# 修复 / 备份
+# ---------------------------------------------------------------------------
+def local_backup() -> int:
+    """本地备份所有被修改的 CS2 文件到 local_backup/。"""
+    print("\n[备份] 备份被修改的 CS2 文件到 local_backup ...")
+    return _run(["cs2_fix.py", "--backup"], SCRIPTS)
+
+
+def local_restore() -> int:
+    """本地修复：从 local_backup/ 恢复被修改的 CS2 文件。"""
+    print("\n[本地修复] 从 local_backup 恢复 CS2 文件 ...")
+    return _run(["cs2_fix.py", "--restore"], SCRIPTS)
+
+
+def network_repair() -> int:
+    """网络修复：从 GitHub/代理下载修复文件，对比 steam.inf 版本一致才恢复。"""
+    print("\n[网络修复] 从 GitHub/代理下载修复文件（先校验 steam.inf 版本）...")
+    return _run(["cs2_fix.py", "--net"], SCRIPTS)
+
+
+# ---------------------------------------------------------------------------
 # 菜单
 # ---------------------------------------------------------------------------
 def show_menu() -> None:
@@ -122,6 +143,9 @@ def show_menu() -> None:
     print("  1. 直接启动         (普通启动 + 汉化)")
     print("  2. 带 fix 启动      (cs2fixes/metamod + 汉化)")
     print("  3. 自动更新         (GitHub/代理 更新翻译表)")
+    print("  4. 本地备份         (备份被修改的 CS2 文件到 local_backup)")
+    print("  5. 本地修复         (从 local_backup 恢复 CS2 文件)")
+    print("  6. 网络修复 CS      (GitHub 下载 + steam.inf 版本校验恢复)")
     print("  q. 退出")
     print("=" * 50)
 
@@ -151,6 +175,12 @@ def main() -> int:
             return fix_launch()
         if choice in ("3", "--update"):
             return auto_update()
+        if choice in ("4", "--backup"):
+            return local_backup()
+        if choice in ("5", "--restore"):
+            return local_restore()
+        if choice in ("6", "--net", "--netfix"):
+            return network_repair()
         if choice in ("q", "quit", "exit", "0"):
             return 0
         print("[!] 未知选项，进入菜单")
@@ -172,8 +202,14 @@ def main() -> int:
             fix_launch()
         elif choice == "3":
             auto_update()
+        elif choice == "4":
+            local_backup()
+        elif choice == "5":
+            local_restore()
+        elif choice == "6":
+            network_repair()
         else:
-            print("[!] 无效输入，请输入 1/2/3/q")
+            print("[!] 无效输入，请输入 1/2/3/4/5/6/q")
 
         # 完成后暂停一下，返回主菜单
         try:

@@ -77,3 +77,45 @@ CACHE_DIR = PROJECT_ROOT / "cache"
 # ---------------------------------------------------------------------------
 # 收集数据文件（收集模式时 cs2cnloc.dll 写入）
 COLLECTED_JSONL = CN_HOOK_OUT / "collected_texts.jsonl"
+
+# ---------------------------------------------------------------------------
+# 5. 修复 / 备份（本工具会修改的 CS2 文件清单）
+# ---------------------------------------------------------------------------
+# 本地备份目录（main.py 的本地备份/修复用）
+LOCAL_BACKUP_DIR = PROJECT_ROOT / "local_backup"
+
+# 会被本工具修改/替换的 CS2 文件（相对 CS2_GAME 的相对路径）。
+# 主要用于：本地备份、本地修复（local_backup）、网络修复（GitHub）。
+MODIFIED_FILES = [
+    # gameinfo（launch_tools_fix 会临时改 metamod/cs2fixes）
+    "csgo/gameinfo.gi",
+    "csgo_core/gameinfo.gi",
+    # FGD（patch_fgd_temp 会临时替换，含 .orig 里保留的原始）
+    "core/base.fgd",
+    "core/ai_basenpc.fgd",
+    "core/ai_defaultnpc.fgd",
+    "core/lights_base.fgd",
+    "core/lights.fgd",
+    "core/lights2.fgd",
+    "core/markup_volumes.fgd",
+    "core/models_base.fgd",
+    "core/models_base_breakables.fgd",
+    "core/postprocessing.fgd",
+    "core/vdata_base.fgd",
+    "core/tools/workshop_addoninfo_base.fgd",
+    "csgo/csgo.fgd",
+    "csgo/import_scripts/bin/base.fgd",
+    "csgo/import_scripts/bin/csgo.fgd",
+    "csgo/postprocessing.fgd",
+    "csgo/tools/workshop_addoninfo.fgd",
+    "csgo/tools/cs2_item_editor/cs2_item_editor.fgd",
+    "csgo_core/models_gamedata.fgd",
+]
+
+# 版本标识文件（网络修复前对比本地与云端版本，一致才恢复）
+STEAM_INFO_REL = "csgo/steam.inf"
+
+
+def local_path(*rel: str) -> Path:
+    """CS2 文件绝对路径：CS2_GAME / 相对路径。"""
+    return CS2_GAME.joinpath(*rel)
