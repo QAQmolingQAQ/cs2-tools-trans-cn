@@ -13,6 +13,9 @@ collected_*.jsonl
 *.mdmp
 runtime_*.json
 
+# 本地备份（修复源在 fix_files/，local_backup/ 只是本地临时备份，不进仓库）
+local_backup/
+
 # 翻译源表（用脚本再生；out/ 为已打包的 runtime 表，进仓库）
 translations/*.json
 !translations/.gitkeep
