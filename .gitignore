@@ -17,6 +17,12 @@ runtime_*.json
 update_backups/
 update_report.json
 
+# 提取脚本的审计/报告/源表产物（可再生成；正式表在 out/）
+met_all_strings.json
+met_coverage_report.txt
+scripts/translations/
+
+
 
 # 本地备份（修复源在 fix_files/，local_backup/ 只是本地临时备份，不进仓库）
 local_backup/

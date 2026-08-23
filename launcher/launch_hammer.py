@@ -147,6 +147,36 @@ def launch_tools() -> bool:
         return False
 
 
+def fgd_apply() -> bool:
+    """临时替换 FGD 为中文（子进程调用 scripts/patch_fgd_temp.py --apply）。
+
+    遗留 .fgd.orig 时先 restore 再 apply，避免重复启动累积污染。
+    """
+    script = _PROJ / "scripts" / "patch_fgd_temp.py"
+    if not script.exists():
+        print(f"[fgd] 找不到 {script}，跳过 FGD 汉化")
+        return False
+    print("[fgd] 应用中文 FGD（备份原文件并替换助读文本）...")
+    try:
+        # 先清理残留备份（安全：上次异常退出留下的 .orig）
+        subprocess.run([sys.executable, str(script), "--restore"],
+                       capture_output=True)
+        # 再 apply
+        cmd = [sys.executable, str(script), "--apply",
+               "--game", str(DEFAULT_CS2_ROOT / "game"),
+               "--trans", str(DSH_DLL.parent / "translations")]
+        rc = subprocess.call(cmd)
+        if rc != 0:
+            print(f"[fgd] patch_fgd_temp --apply 退出码 {rc}")
+        return rc == 0
+    except KeyboardInterrupt:
+        print("\n[fgd] 被中断")
+        return False
+    except Exception as e:
+        print(f"[fgd] 调用失败：{e}")
+        return False
+
+
 def wait_for_process(names, timeout=90) -> int | None:
     """等待任一候选进程出现，返回 PID。"""
     deadline = time.time() + timeout
@@ -180,6 +210,8 @@ def main() -> int:
                     help="开启收集模式(.collect)。注意：会显著拖慢 Hammer，仅在需要抓取文本时用")
     ap.add_argument("--no-inject", action="store_true", help="只启动，不注入")
     ap.add_argument("--process", default=None, help="目标进程名(默认自动识别 cs2.exe/hammer)")
+    ap.add_argument("--no-fgd", action="store_true",
+                    help="不临时替换 FGD（默认启动前 apply）")
     args = ap.parse_args()
 
     # 没有指定动作 → 默认启动+注入
@@ -204,6 +236,9 @@ def main() -> int:
     process = args.process or PROCESS_CANDIDATES[0]
 
     if args.launch:
+        # FGD 汉化：启动 tools 前先替换为中文（备份原 .fgd）
+        if not args.no_fgd:
+            fgd_apply()
         if not launch_tools():
             if args.inject_only:
                 pass  # 继续尝试注入已运行的
