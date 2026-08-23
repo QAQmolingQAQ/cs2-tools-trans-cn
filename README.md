@@ -105,10 +105,13 @@ python scripts/pack_translations.py       # → out/*.json（runtime 最小表�
 
 **推荐：主菜单（一键）**
 ```
-python main.py          # 交互式菜单：1 直接启动 / 2 带fix启动 / 3 自动更新 / q 退出
+python main.py          # 交互式菜单：1/2/3/4/5/6 / q
 python main.py 1        # 直接启动
 python main.py 2        # 带 fix 启动
 python main.py 3        # 自动更新
+python main.py 4        # 本地备份（被修改的 CS2 文件 → local_backup/）
+python main.py 5        # 本地修复（从 local_backup/ 恢复）
+python main.py 6        # 网络修复 CS（GitHub 下载 + steam.inf 版本校验）
 ```
 
 或单独：
@@ -124,6 +127,18 @@ python launcher/launch_tools_fix.py
 - 默认先从 GitHub 获取，超时 30s 切换代理
 - 代理也超时 → 不更新，回主菜单
 - 更新完成回主菜单；更新所有 `out/*.json`（27 个翻译表）
+
+### 7) 修复 / 备份
+
+主菜单 `4 / 5 / 6`，或 `python scripts/cs2_fix.py`：
+
+| 命令 | 说明 |
+|---|---|
+| `python main.py 4`（`--backup`）| **本地备份**：把被工具修改的 CS2 文件（gameinfo + FGD）备份到 `local_backup/` |
+| `python main.py 5`（`--restore`）| **本地修复**：从 `local_backup/` 恢复被修改的 CS2 文件 |
+| `python main.py 6`（`--net`）| **网络修复**：从 GitHub/代理下载修复文件，**先对比 `csgo/steam.inf` 版本**，一致才恢复；不一致提示"云端版本不一致"，不覆盖 |
+
+> 网络修复的安全性：仅当本地 `steam.inf` 的 `ClientVersion` 与云端一致时才恢复文件，避免用错版本的 gameinfo/FGD 覆盖 CS2。
 
 支持参数：
 ```
