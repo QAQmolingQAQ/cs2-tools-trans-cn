@@ -177,6 +177,34 @@ def launch_tools() -> bool:
     return False
 
 
+def fgd_patch(action: str) -> bool:
+    """临时替换/恢复 FGD 文件汉化（子进程调用 scripts/patch_fgd_temp.py）。
+
+    action: "apply" 备份并替换为中文 FGD；"restore" 用 .orig 恢复。
+    返回 True 表示命令执行成功（exit 0）；失败返回 False 但不抛异常。
+    """
+    script = _PROJ / "scripts" / "patch_fgd_temp.py"
+    if not script.exists():
+        print(f"[fgd] 找不到 {script}，跳过 FGD 汉化")
+        return False
+    flag = "--apply" if action == "apply" else "--restore"
+    print(f"[fgd] {'应用中文 FGD（备份原文件并替换）...' if action == 'apply' else '恢复原始 FGD...'}")
+    cmd = [sys.executable, str(script), flag,
+           "--game", str(CS2_ROOT / "game"),
+           "--trans", str(locate_translations(CNLOC_DLL.parent))]
+    try:
+        rc = subprocess.call(cmd)
+        if rc != 0:
+            print(f"[fgd] {'-'} patch_fgd_temp {action} 退出码 {rc}")
+        return rc == 0
+    except KeyboardInterrupt:
+        print("\n[fgd] 被中断")
+        return False
+    except Exception as e:
+        print(f"[fgd] 调用失败：{e}")
+        return False
+
+
 def wait_fix_loaded(timeout=60) -> bool:
     """等 cs2fixes.dll 加载（工具就绪标志）。"""
     print(f"[fix] 等待 {FIX_DLL_NAME} 加载...")
@@ -214,6 +242,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="带 fix(metamod/cs2fixes) 的 CS2 工具启动 + 汉化注入")
     ap.add_argument("--dll", type=Path, default=CNLOC_DLL, help="汉化 DLL 路径")
     ap.add_argument("--no-inject", action="store_true", help="只启动 tools+fix，不注入汉化")
+    ap.add_argument("--no-fgd", action="store_true",
+                    help="不临时替换 FGD（默认启动前 apply、退出后 restore）")
     ap.add_argument("--dry-run", action="store_true", help="只验证配置，不修改/启动")
     args = ap.parse_args()
 
@@ -226,6 +256,7 @@ def main() -> int:
         print(f"  cs2fixes : {(CS2_ROOT/'game'/'csgo'/'addons'/'cs2fixes'/'bin'/'win64'/FIX_DLL_NAME)}")
         print(f"  汉化DLL  : {cnloc_dll}  exists={cnloc_dll.exists()}")
         print(f"  翻译表   : {locate_translations(cnloc_dll.parent)}")
+        print(f"  FGD汉化  : {'禁用(--no-fgd)' if args.no_fgd else '启用(启动前 apply / 退出后 restore)'}")
         # 检查 cs2fixes 是否已安装
         fx = CS2_ROOT / "game" / "csgo" / "addons" / "cs2fixes" / "bin" / "win64" / FIX_DLL_NAME
         print(f"  cs2fixes 已安装: {fx.exists()}")
@@ -242,6 +273,10 @@ def main() -> int:
     gi, core_gi, bak, core_bak, temp, core_temp = setup
     print("[gameinfo] 已启用 metamod（cs2fixes）")
 
+    # FGD 汉化：启动前先替换为中文（备份原文件），cs2 未运行时执行
+    if not args.no_fgd:
+        fgd_patch("apply")
+
     try:
         if launch_tools():
             time.sleep(2)
@@ -249,7 +284,7 @@ def main() -> int:
             time.sleep(2)
             if not args.no_inject:
                 inject_cnloc(cnloc_dll)
-        print("[+] tools 运行中。关闭后本脚本自动恢复 gameinfo。")
+        print("[+] tools 运行中。关闭后本脚本自动恢复 gameinfo 与原始 FGD。")
         # 等待用户关闭（阻塞，最多 60 分钟）
         deadline = time.time() + 3600
         while time.time() < deadline:
@@ -261,6 +296,9 @@ def main() -> int:
     finally:
         restore_gameinfo(gi, core_gi, bak, core_bak, temp, core_temp)
         print("[gameinfo] 已恢复原始 gameinfo.gi")
+        # 退出后恢复原始 FGD（此时 cs2 已退出，文件不再占用）
+        if not args.no_fgd:
+            fgd_patch("restore")
     return 0
 
 
