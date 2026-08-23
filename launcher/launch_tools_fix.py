@@ -170,8 +170,7 @@ def launch_tools() -> bool:
     # 等 cs2.exe 出现
     deadline = time.time() + 10
     while time.time() < deadline:
-        if any((p.info.get("name") or "").lower() == "cs2.exe"
-               for p in dll_injector.psutil.process_iter(["name"])):
+        if dll_injector.find_pid_by_name("cs2.exe"):
             return True
         time.sleep(0.3)
     print("[!] cs2.exe 未在 10s 内启动")
