@@ -48,7 +48,7 @@ if hasattr(sys.stdout, "reconfigure"):
 # 让同级 dll_injector.py 可导入；并读项目根 config
 _HERE = Path(__file__).resolve().parent
 _PROJ = _HERE.parent
-for p in (_HERE, _PROJ / "scripts"):
+for p in (_HERE, _PROJ / "scripts", _PROJ):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
