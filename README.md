@@ -40,8 +40,9 @@ cs2-tools-cn/
 │   ├── CMakeLists.txt
 │   ├── build.bat / build.ps1
 ├── launcher/                  # 启动 / 注入 / 一键脚本
-│   ├── launch_hammer.py
-│   └── start_tools.ps1
+│   ├── launch_hammer.py       # 普通启动 + 注入
+│   ├── launch_tools_fix.py    # 带 fix(cs2fixes/metamod) 插件启动 + 注入
+│   └── start_tools.ps1        # 一键（PS1）
 ├── translations/              # 翻译表（per-DLL / FGD / particles JSON）
 ├── out/                       # 打包后的 runtime 最小表（供 DLL 加载）
 ├── cache/                     # 翻译缓存 + fail.json
@@ -106,6 +107,8 @@ python scripts/pack_translations.py       # → out/*.json（runtime 最小表�
 .\launcher\start_tools.ps1                # 一键：启动 Hammer + 注入
 # 或
 python launcher/launch_hammer.py --launch
+# 或（带 fix 插件：修改 gameinfo 加载 cs2fixes/metamod，退出自动恢复）
+python launcher/launch_tools_fix.py
 ```
 
 支持参数：
@@ -113,6 +116,8 @@ python launcher/launch_hammer.py --launch
 .\start_tools.ps1 -FGD        # 同时临时汉化 FGD（退出时恢复）
 .\start_tools.ps1 -Collect    # 开启运行时收集模式
 .\start_tools.ps1 -Translate  # 启动 llama-server + 后台翻译
+python launcher/launch_tools_fix.py --dry-run   # 只验证配置
+python launcher/launch_tools_fix.py --no-inject # 只启动 tools+fix，不注入
 ```
 
 ---
