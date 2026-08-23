@@ -103,6 +103,15 @@ python scripts/pack_translations.py       # → out/*.json（runtime 最小表�
 
 ### 6) 启动 + 注入
 
+**推荐：主菜单（一键）**
+```
+python main.py          # 交互式菜单：1 直接启动 / 2 带fix启动 / 3 自动更新 / q 退出
+python main.py 1        # 直接启动
+python main.py 2        # 带 fix 启动
+python main.py 3        # 自动更新
+```
+
+或单独：
 ```
 .\launcher\start_tools.ps1                # 一键：启动 Hammer + 注入
 # 或
@@ -110,6 +119,11 @@ python launcher/launch_hammer.py --launch
 # 或（带 fix 插件：修改 gameinfo 加载 cs2fixes/metamod，退出自动恢复）
 python launcher/launch_tools_fix.py
 ```
+
+**自动更新**（`python main.py 3` 或 `python update_translations.py`）：
+- 默认先从 GitHub 获取，超时 30s 切换代理
+- 代理也超时 → 不更新，回主菜单
+- 更新完成回主菜单；更新所有 `out/*.json`（27 个翻译表）
 
 支持参数：
 ```
