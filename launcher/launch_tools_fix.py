@@ -253,8 +253,9 @@ def main() -> int:
         # 等待用户关闭（阻塞，最多 60 分钟）
         deadline = time.time() + 3600
         while time.time() < deadline:
-            if not any((p.info.get("name") or "").lower() in ("cs2.exe", "hammer")
-                       for p in dll_injector.psutil.process_iter(["name"])):
+            # 两个进程都退出 → 用户已关闭，跳出等待
+            if (dll_injector.find_pid_by_name("cs2.exe") is None and
+                    dll_injector.find_pid_by_name("hammer") is None):
                 break
             time.sleep(5)
     finally:
