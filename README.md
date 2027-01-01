@@ -1,3 +1,4 @@
+推荐去https://github.com/LaplaceTor/CS2WorkshopToolsLocalizerCN
 # 🎮 CS2 Tools 汉化（cs2-tools-cn）
 
 Counter-Strike 2 **Workshop Tools**（Hammer / 粒子编辑器 / 模型文档编辑器等）的界面汉化项目。
